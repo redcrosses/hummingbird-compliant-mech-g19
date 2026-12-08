@@ -1,6 +1,6 @@
 /CLEAR
 /PREP7
-pi = acos(-1)                ! must come BEFORE *AFUN,DEG (in degree mode acos(-1) = 180)
+pi = acos(-1) !bruh
 *AFUN,DEG
 scale = 2
 L1=73.8646673450504*scale
@@ -23,8 +23,8 @@ LP = 2.27*4*scale
 !!!cross-flexure parameters (absolute mm, NOT scaled)!!!
 wcf  = 10                    ! in-plane width of the cross (= link width)
 rcf  = 1.00957*wcf           ! flexure height along the axis (n*w = 10.0957)
-lcf  = sqrt(wcf**2+rcf**2)   ! leaf length = 14.21 (check only)
-tl   = 0.1                   ! leaf thickness (in-plane)
+lcf  = sqrt(wcf**2+rcf**2)   ! pythagoras diagonal length
+tl   = 0.1                   ! in-plane leaf thickness
 bl   = 10                    ! out-of-plane width of each leaf (2 leaves -> 20 total)
 zl   = bl/2                  ! leaf centroid offset from mid-plane (+/-5); 0 = both on mid-plane
 le   = 10                    ! length of each link's straight end block that the leaves clamp into
@@ -66,35 +66,35 @@ th9=136.79
 
 !!!joints from the kinematic synthesis!!!
 ! (14, 12, 16, 17, 15 are the old flexure ends; they now only set each cross flexure's axis)
-K,1,0,0,0                                       ! O2 (crank input)
-K,2,L1*cos(theta1),L1*sin(theta1),0             ! O4
+K,1,0,0,0
+K,2,L1*cos(theta1),L1*sin(theta1),0
 K,12,KX(2)-Lgrnd/2*cos(th6-th7),KY(2)-Lgrnd/2*sin(th6-th7),0
-K,3,L2*cos(th2),L2*sin(th2),zoff                ! A on the coupler plane
-K,13,KX(3),KY(3),0      ! crank end of the revolute pin (z=0)
-K,23,KX(3),KY(3),0      ! pin-side end of the A connector (z=0)
+K,3,L2*cos(th2),L2*sin(th2),zoff
+K,13,KX(3),KY(3),0
+K,23,KX(3),KY(3),0
 K,4,KX(2)+L6*cos(th6),KY(2)+L6*sin(th6),zoff
-K,24,KX(4),KY(4),0                              ! B
+K,24,KX(4),KY(4),0
 K,14,KX(2)+(L6-LB)*cos(th6),KY(2)+(L6-LB)*sin(th6),0
 K,7,KX(3)-L5*cos(th5),KY(3)-L5*sin(th5),zoff
-K,27,KX(7),KY(7),0                              ! P
-K,5,KX(7)-L9*cos(th9),KY(7)-L9*sin(th9),0       ! C
+K,27,KX(7),KY(7),0
+K,5,KX(7)-L9*cos(th9),KY(7)-L9*sin(th9),0
 K,17,KX(7)-LP*cos(th9),KY(7)-LP*sin(th9),0
 K,15,KX(7)-(L9-LC)*cos(th9),KY(7)-(L9-LC)*sin(th9),0
-K,6,KX(5)+L8*cos(th8),KY(5)+L8*sin(th8),0       ! D
+K,6,KX(5)+L8*cos(th8),KY(5)+L8*sin(th8),0
 K,16,KX(5)+(L8-LD)*cos(th8),KY(5)+(L8-LD)*sin(th8),0
 
 !!!cross-flexure keypoints!!!
-! Crossing point X = the joint, so centre-to-centre distances = synthesis link lengths.
+! Crossing point X is the joint, so centre-to-centre distances is same as synthesis link lengths.
 ! Axis u runs from body 1 to body 2. Per flexure (kk = 100+10*i):
 !   kk+1 face 1 centre (X - r/2 u)   kk+2 / kk+3 its corners (+/- w/2)
 !   kk+4 face 2 centre (X + r/2 u)   kk+5 / kk+6 its corners
 !   kk+7 inner end of body 1's end block (face 1 - le u)
-!   kk+8 inner end of body 2's end block (face 2 + le u),  kk+9 same point on the coupler plane
-!   i=1 B  : body 1 = rocker,   body 2 = coupler
-!   i=2 O4 : body 1 = ground,   body 2 = rocker
-!   i=3 D  : body 1 = link CD,  body 2 = rocker
-!   i=4 P  : body 1 = link PC,  body 2 = coupler
-!   i=5 C  : body 1 = link PC,  body 2 = link CD
+!   kk+8 inner end of body 2's end block (face 2 + le u),  kk+9 same point as kk+8 on the the 2.5D plane
+!   i=1 B: body 1 = B -> O4,   body 2 = A -> B
+!   i=2 O4: body 1 = ground,   body 2 = B -> O4
+!   i=3 D: body 1 = C -> D,  body 2 = O4 -> D   
+!   i=4 P: body 1 = P -> C,  body 2 = O4(triangle) -> P
+!   i=5 C: body 1 = P -> C,  body 2 = C -> D
 *DIM,KAs,ARRAY,5
 *DIM,KBs,ARRAY,5
 KAs(1)=14,12,16,17,15
@@ -127,26 +127,26 @@ KBs(1)=24, 2, 6,27, 5
 !!!rigid bodies!!!
 LSTR,1,2       ! line 1: ground reference, not meshed
 LSTR,1,13      ! line 2: crank O2-A
-! coupler (triangle on the coupler plane z = zoff)
+! triangle (triangle on the 2.5D plane z = zoff)
 LSTR,3,119     ! line 3: A - B end
 LSTR,149,119   ! line 4: P end - B end
 LSTR,149,3     ! line 5: P end - A
-! rocker (V from O4 to its B and D end blocks)
+! (V from O4 to its B and D end blocks)
 LSTR,117,111   ! line 6: end block at B
 LSTR,128,124   ! line 7: end block at O4
 LSTR,138,134   ! line 8: end block at D
 LSTR,128,117   ! line 9: O4 - B
 LSTR,138,128   ! line 10: D - O4
-! link CD
+! C -> D
 LSTR,137,131   ! line 11: end block at D
 LSTR,158,154   ! line 12: end block at C
 LSTR,158,137   ! line 13
 ! link PC (collinear with both flexure axes, so it is its own end block)
 LSTR,141,151   ! line 14
-! coupler end blocks (z = 0)
+! triangle end blocks (z = 0)
 LSTR,118,114   ! line 15: end block at B
 LSTR,148,144   ! line 16: end block at P
-! z connectors
+! 2.5 D plane connectors
 LSTR,118,119   ! line 17: B end block -> coupler plane
 LSTR,148,149   ! line 18: P end block -> coupler plane
 LSTR,23,3      ! line 19: A
