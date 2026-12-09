@@ -13,6 +13,14 @@ from run_ansys_apdl import run_ansys
 
 from ansys.mapdl.core import launch_mapdl
 
+scale = 1
+E = 2.5e3 
+yield_str = 65 
+endurance_lim = 20
+# E = 185e3 #[N/mm^2] steel 1.4310, from datasheet, h+s
+# yield_str = 1000 #[N/mm^2] from virgamet 
+# endurance_lim = 550 #[N/mm^2] from datasheet, h+s
+
 O2, O4, A, B, C, D, P = get_joints('O2 O4 A B C D P')
 P.follow = True
 params = pd.read_csv('final_design/six_bar_loop_parameters.csv')
@@ -20,11 +28,10 @@ lengths = params[['Value']].to_numpy().flatten()
 
 fabr_state = pd.read_csv('final_design/fab_angles.csv')[['Value']].to_numpy().flatten() * np.pi/180
 
-#TODO adjust these according to PRBM
 gammas = np.array([1, 1, 1, 1, 1, 1, 1, 1, 1])
 L1, L2, L3, L4, L5, L6, L7, L8, L9, theta1, psi, alpha, beta, gamma = lengths
 
-L1, L2, L3, L4, L5, L6, L7, L8, L9 = 2 * gammas * np.array([L1, L2, L3, L4, L5, L6, L7, L8, L9])
+L1, L2, L3, L4, L5, L6, L7, L8, L9 = scale * gammas * np.array([L1, L2, L3, L4, L5, L6, L7, L8, L9])
 theta1, psi, alpha, beta, gamma = np.deg2rad([theta1, psi, alpha, beta, gamma])
 
 r1 = Vector((O2, O4), r=L1, theta=theta1, style='ground')
@@ -100,18 +107,26 @@ phis = np.array([deflections[:,4] - deflections[:,2], #phiB
                  deflections[:,7] - deflections[:,6], #phiC
                  deflections[:,2] - deflections[:,7]]).T #phiP
 
-scale = 2
-E = 185e3 #[N/mm^2] steel 1.4310, from datasheet, h+s
-yield_str = 1000 #[N/mm^2] from virgamet 
-endurance_lim = 550 #[N/mm^2] from datasheet, h+s
-b = 10 #[mm] #fixed for all metal flexure options
-thicknesses = 1*np.array([0.1, 0.1, 0.1, 0.1, 0.1]) #[mm], sprB, spr6, sprD, sprC, sprP. options: 0.1, 0.2, 0.3, 0.4
-l = scale * np.array([4.444*4, 4.444*7, 12.33*2, 2.27*4, 2.27*4,]) #[mm], lengths of the metal flexure(s)
 
-I = b * thicknesses**3 / 12 #with b the depth of the flexure and t the thickness of the flexure
+# b = 10 #[mm] #fixed for all metal flexure options
+
+n = 2.00957
+wcf  = 5*scale                   # in-plane width of the cross (= link width)
+rcf  = n*wcf                      # flexure height along the axis (n*w = 10.0957)
+lcf  = np.sqrt(wcf**2+rcf**2)     # pythagoras diagonal length
+tl   = 0.8                        # in-plane leaf thickness
+bl   = 1.25*scale                 # out-of-plane width of each leaf (2 leaves -> 20 total)
+
+gamma = 0.811175 - 0.03329*n + 0.008143*n**2 - 0.00075*n**3
+K_Theta = 2.241032 + 0.047655*n - 0.00491*n**2
+print(gamma, K_Theta)
+
+thicknesses = 8*np.array([0.1, 0.1, 0.1, 0.1, 0.1]) #[mm], sprB, spr6, sprD, sprC, sprP. options: 0.1, 0.2, 0.3, 0.4
+l = lcf * np.ones_like(thicknesses) #[mm], lengths of the metal flexure(s)
+I = bl * thicknesses**3 / 12 #with b the depth of the flexure and t the thickness of the flexure
 
 #torsional springs corresponding to: phiB, phi6, phiD, phiC, phiP; 
-Ks_PRBM = E * np.array([I/l]*t.shape[0])
+Ks_PRBM = gamma * K_Theta* E * np.array([I/l]*t.shape[0])
 # Ks_PRBM[0] = 2.65*0.85*E*I[0]/(scale*L6) #distributed compliant for L6; second spring is overwritten COMMENT IF NOT NEEDED
 
 # velocities and accelerations by finite differences
@@ -131,11 +146,11 @@ figc, ax3 = plt.subplots(figsize=(10,5))
 figd, ax4 = plt.subplots(figsize=(10,5))
 
 #run ansys
-identifier = 'doubled-straight'
+identifier = 'plastic-cross-PLA'
 cols = ["TIME", "TORQUE", "ROTZ", "X_P7", "Y_P7", "S_MIN", "S_MAX"]
 try:
     print('Running the ANSYS APDL Routine based on ansys-scripts files...')
-    input_dir = r"C:\Users\denki\Documents\GitHub\hummingbird-compliant-mech-g19\ansys-scripts-straight" # has to be global (change to yours)
+    input_dir = r"C:\Users\denki\Documents\GitHub\hummingbird-compliant-mech-g19\ansys-scripts-cross" # has to be global (change to yours)
     run_ansys(identifier, input_dir=input_dir, show=False) #run the ansys routine; comment if not needed
 except Exception as e:
     print('Failed to run APDL :(')
@@ -203,11 +218,11 @@ figb.tight_layout()
 figc.tight_layout()
 figd.tight_layout()
 
-ani.save('plots/prbm_motion.gif', writer=PillowWriter(fps=30), dpi=300)
-figa.savefig('plots/wing-angle.svg')
-figb.savefig('plots/torque-deflection.svg')
-figc.savefig('plots/prbm-deflections.svg')
-figd.savefig('plots/max-von-mises-stress.svg')
-np.savetxt('final_design/PRBM_torque_deflection.csv', np.column_stack([theta2_deg, torque, np.rad2deg(phis)]), delimiter=',', header='theta2_deg, torque, phiB, phi6, phi7, phiC, phiP', comments='')
+# ani.save('plots/prbm_motion.gif', writer=PillowWriter(fps=30), dpi=300)
+# figa.savefig('plots/wing-angle.svg')
+# figb.savefig('plots/torque-deflection.svg')
+# figc.savefig('plots/prbm-deflections.svg')
+# figd.savefig('plots/max-von-mises-stress.svg')
+# np.savetxt('final_design/PRBM_torque_deflection.csv', np.column_stack([theta2_deg, torque, np.rad2deg(phis)]), delimiter=',', header='theta2_deg, torque, phiB, phi6, phi7, phiC, phiP', comments='')
 
-# plt.show()
+plt.show()
