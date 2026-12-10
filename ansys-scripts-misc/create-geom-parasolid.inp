@@ -1,0 +1,189 @@
+! =====================================================================
+! Parasolid version of create-geom-2_5D-Cross.inp   (UNTESTED - see CHECK items)
+! Run this, then full-rotation.inp unchanged.
+!   - mechanism (everything except the crank) = imported Parasolid, SOLID187
+!   - crank O2-A and the 10 mm z connector at A = same BEAM188 as before
+!   - pin at A = same CP on UX,UY (ROTZ free), rod top tied to the solid by RBE3
+!   - ground    = all solid nodes in a box behind the O4 flexure's face 1 (fixed)
+!   - CORNERS   = every solid node + rod top node, so full-rotation.inp's planar
+!                 constraints (UZ/ROTX/ROTY = 0) hit only the beam nodes
+! Needs the Parasolid file in the working directory, modelled in the SAME frame
+! (O2 at origin, mechanism at the th2 pose, coupler plane at z = zoff).
+! =====================================================================
+/CLEAR
+/PREP7
+pi = acos(-1)
+*AFUN,DEG
+
+!!!---------------- USER SETTINGS ----------------
+rotx   = 0      ! rotation about X that takes the XZ-plane body into XY (old Z -> new Y)
+flipz  = 0        ! set 1 to mirror through z=0 if the coupler plane ends up at z=+10 instead of -10
+tl     = 0.8      ! leaf thickness [mm]
+lthin  = 1.5      ! edges shorter than this get size tl/3 [mm]
+uscale = 1000        ! multiply imported geometry by this (1000 if the file came in as metres)
+esz    = 1.0      ! global solid element size [mm]
+gdep   = 20       ! ground box depth behind face 1 along the flexure axis [mm]
+gw     = 12       ! ground box width across the axis [mm]  (>= wcf, must not reach other bodies)
+gtol   = 0.05     ! lets nodes lying ON face 1 into the ground selection [mm]
+rp     = 3.0      ! radius around the pin axis at A from which solid nodes are tied to the rod top [mm]
+pz     = 3.0      ! half-height of that selection about the coupler plane z = zoff [mm]
+!!!------------------------------------------------
+
+!!!dimensions/angles: identical to the original file!!!
+scale = 1
+L1=73.8646673450504*scale
+L2=27.5308690719627*scale
+L5=128.402539267867*scale
+L6=48.8866075220079*scale
+L8=129.547303320354*scale
+L9=25*scale
+zoff = -10*scale
+Lgrnd = 4.444*7*scale
+wcf  = 5*scale
+rcf  = 2.00957*wcf
+lcf  = sqrt(wcf**2+rcf**2)
+theta1=-2.10422939883268
+th2=89.595
+th5=105.144
+th6=79.448
+th7=21.111
+th8=68.64
+th9=136.79
+
+!!!element types, material, sections (same numbers as before)!!!
+Eplas=3.6e3
+ET,1,BEAM188
+KEYOPT,1,3,2
+ET,3,SOLID187
+MP,EX,1,Eplas
+MP,PRXY,1,0.35
+SECTYPE,1,BEAM,RECT,PLASTIC      ! crank
+SECDATA,5*scale,5*scale
+SECTYPE,3,BEAM,CSOLID,ROD        ! z connector at A
+SECDATA,1.5*scale
+
+!!!joint coordinates from the synthesis (only the ones needed)!!!
+x2=L1*cos(theta1)$y2=L1*sin(theta1)                 ! O4
+x12=x2-Lgrnd/2*cos(th6-th7)$y12=y2-Lgrnd/2*sin(th6-th7)
+x3=L2*cos(th2)$y3=L2*sin(th2)                       ! A
+x4=x2+L6*cos(th6)$y4=y2+L6*sin(th6)                 ! B
+x7=x3-L5*cos(th5)$y7=y3-L5*sin(th5)                 ! P
+x5=x7-L9*cos(th9)$y5=y7-L9*sin(th9)                 ! C
+x6=x5+L8*cos(th8)$y6=y5+L8*sin(th8)                 ! D
+*DIM,xj,ARRAY,5
+*DIM,yj,ARRAY,5
+xj(1)=x4,x2,x6,x7,x5          ! crossing points B, O4, D, P, C
+yj(1)=y4,y2,y6,y7,y5
+
+!!!ground face: face 1 centre of the O4 cross flexure (same point the old model fixed)!!!
+dx=x2-x12$dy=y2-y12
+Lf=sqrt(dx**2+dy**2)
+cx=dx/Lf$cy=dy/Lf
+gx=x2-rcf/2*cx
+gy=y2-rcf/2*cy
+gang=atan2(cy,cx)
+
+!!!-------- import the Parasolid FIRST (empty database -> no numbering clash) --------
+FINISH
+/AUX15
+~PARAIN,'scaledDenis.Hummingbird','x_t',,SOLIDS,0,0   ! <-- your file name here (mechanism.x_t)
+FINISH
+/PREP7
+
+*IF,uscale,NE,1,THEN
+  VLSCALE,ALL,,,uscale,uscale,uscale,,,1
+*ENDIF
+
+!!!-------- mesh the solid: all volumes, one size --------
+ALLSEL
+VSEL,ALL
+VATT,1,,3                      ! mat 1, element type 3 (SOLID187)
+! short edges (leaf thickness etc.) get >= 3 divisions so thin faces can be meshed
+LSEL,S,LENGTH,,0,lthin
+LESIZE,ALL,tl/3
+ALLSEL
+ESIZE,esz
+VMESH,ALL
+ALLSEL
+
+ESEL,S,TYPE,,3
+NSLE,S
+CM,SOLIDN,NODE                 ! every solid node
+ALLSEL
+
+!!!-------- beam crank + z connector (same as original lines 2 and 19) --------
+*GET,kb0,KP,0,NUM,MAXD
+kO2=kb0+1$kCr=kb0+2$kRb=kb0+3$kTp=kb0+4
+K,kO2,0,0,0
+K,kCr,x3,y3,0                  ! crank end at A
+K,kRb,x3,y3,0                  ! rod bottom at A (coincident, NOT merged)
+K,kTp,x3,y3,zoff               ! rod top, in the coupler plane
+LSTR,kO2,kCr
+*GET,lcr,LINE,0,NUM,MAXD
+LSTR,kRb,kTp
+*GET,lrd,LINE,0,NUM,MAXD
+LSEL,S,LINE,,lcr
+LATT,1,,1,,,,1
+LESIZE,ALL,,,1
+LSEL,S,LINE,,lrd
+LATT,1,,1,,,,3
+LESIZE,ALL,,,1
+LSEL,S,LINE,,lcr
+LSEL,A,LINE,,lrd
+LMESH,ALL
+ALLSEL
+
+!!!node numbers!!!
+KSEL,S,KP,,kO2$NSLK,S$*GET,nO2,NODE,0,NUM,MIN$ALLSEL   ! crank base (input)
+KSEL,S,KP,,kCr$NSLK,S$*GET,nCr,NODE,0,NUM,MIN$ALLSEL   ! crank node at A
+KSEL,S,KP,,kRb$NSLK,S$*GET,nA ,NODE,0,NUM,MIN$ALLSEL   ! rod bottom at A
+KSEL,S,KP,,kTp$NSLK,S$*GET,nTop,NODE,0,NUM,MIN$ALLSEL  ! rod top
+
+!!!revolute pin at A: UX,UY shared, ROTZ free (same as original)!!!
+CP,1,UX,nA,nCr
+CP,2,UY,nA,nCr
+
+!!!rod top -> solid: RBE3 onto solid nodes around the pin axis at A!!!
+LOCAL,11,1,x3,y3,zoff
+CSYS,11
+CMSEL,S,SOLIDN
+NSEL,R,LOC,X,0,rp
+NSEL,R,LOC,Z,-pz,pz
+CSYS,0
+*GET,npin,NODE,0,COUNT
+*IF,npin,EQ,0,THEN
+  *MSG,ERROR
+  (' No solid nodes found near pin A - check x3,y3,zoff, rp, pz and the Parasolid position')
+  /EOF
+*ENDIF
+CM,PINN,NODE
+ALLSEL
+RBE3,nTop,ALL,PINN             ! distributes force AND moment, no local stiffening
+
+!!!ground: solid nodes in a box behind face 1 of the O4 flexure, all DOF fixed!!!
+LOCAL,12,0,gx,gy,0,gang        ! local X along the flexure axis u (body 1 -> body 2)
+CSYS,12
+CMSEL,S,SOLIDN
+NSEL,R,LOC,X,-gdep,gtol
+NSEL,R,LOC,Y,-gw/2,gw/2
+CSYS,0
+*GET,ng,NODE,0,COUNT
+*IF,ng,EQ,0,THEN
+  *MSG,ERROR
+  (' No ground nodes found - check gdep, gw, gtol and the Parasolid position')
+  /EOF
+*ENDIF
+CM,GRNDN,NODE
+D,ALL,ALL,0
+*GET,nG,NODE,0,NUM,MIN         ! full-rotation.inp does D,nG,ALL,0 again - harmless
+ALLSEL
+! CHECK 2: NPLOT with GRNDN / PINN selected; the box must be only the ground block
+
+!!!component skipped by full-rotation.inp's planar constraints!!!
+CMSEL,S,SOLIDN
+NSEL,A,NODE,,nTop
+CM,CORNERS,NODE
+ALLSEL
+
+/ESHAPE,1
+EPLOT

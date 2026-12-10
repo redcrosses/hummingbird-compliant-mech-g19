@@ -11,7 +11,7 @@ nsmin = 2
 ANTYPE,STATIC
 NLGEOM,ON
 NROPT,FULL
-LNSRCH,OFF                ! line search off: with it on, even 0.01 deg substeps got stuck
+LNSRCH,AUTO                ! line search off: with it on, even 0.01 deg substeps got stuck
 PRED,OFF                  ! predictor off: with it on, the first step never converged
 CNVTOL,F,,0.005,2,0.01    ! force criterion with a minimum reference of 0.01 N (default is unreachably strict here)
 CNVTOL,M,,0.005,2,1       ! moment criterion with a minimum reference of 1 N*mm

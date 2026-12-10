@@ -14,9 +14,9 @@ from run_ansys_apdl import run_ansys
 from ansys.mapdl.core import launch_mapdl
 
 scale = 1
-E = 2.5e3 
-yield_str = 65 
-endurance_lim = 20
+E = 2.5e3 #PLA
+yield_str = 76 #PLA: bending strength 
+endurance_lim = 20 #PLA
 # E = 185e3 #[N/mm^2] steel 1.4310, from datasheet, h+s
 # yield_str = 1000 #[N/mm^2] from virgamet 
 # endurance_lim = 550 #[N/mm^2] from datasheet, h+s
@@ -119,9 +119,9 @@ bl   = 1.25*scale                 # out-of-plane width of each leaf (2 leaves ->
 
 gamma = 0.811175 - 0.03329*n + 0.008143*n**2 - 0.00075*n**3
 K_Theta = 2.241032 + 0.047655*n - 0.00491*n**2
-print(gamma, K_Theta)
+# print(gamma, K_Theta)
 
-thicknesses = 8*np.array([0.1, 0.1, 0.1, 0.1, 0.1]) #[mm], sprB, spr6, sprD, sprC, sprP. options: 0.1, 0.2, 0.3, 0.4
+thicknesses = tl*np.array([1]*5) #[mm], sprB, spr6, sprD, sprC, sprP. options: 0.1, 0.2, 0.3, 0.4
 l = lcf * np.ones_like(thicknesses) #[mm], lengths of the metal flexure(s)
 I = bl * thicknesses**3 / 12 #with b the depth of the flexure and t the thickness of the flexure
 
@@ -151,7 +151,7 @@ cols = ["TIME", "TORQUE", "ROTZ", "X_P7", "Y_P7", "S_MIN", "S_MAX"]
 try:
     print('Running the ANSYS APDL Routine based on ansys-scripts files...')
     input_dir = r"C:\Users\denki\Documents\GitHub\hummingbird-compliant-mech-g19\ansys-scripts-cross" # has to be global (change to yours)
-    run_ansys(identifier, input_dir=input_dir, show=False) #run the ansys routine; comment if not needed
+    # run_ansys(identifier, input_dir=input_dir, show=True) #run the ansys routine; comment if not needed
 except Exception as e:
     print('Failed to run APDL :(')
     print(e)
@@ -206,7 +206,7 @@ ax3.legend(loc='upper left', bbox_to_anchor=(0,1))
 
 ax4.set_title('Maximum Stresses over Rotation [MPa]')
 ax4.axhline(endurance_lim, linestyle='--', c='orange', label='Endurance Limit')
-ax4.axhline(yield_str, linestyle='--', c='red', label='Tensile Strength')
+ax4.axhline(yield_str, linestyle='--', c='red', label='Bending Strength')
 ax4.set_xlabel(r'$\theta_{inp}$ [deg]'); ax4.set_ylabel(r'Max von Mises Stress [MPa]')
 ax4.set_xlim(max(theta2_deg), min(theta2_deg))
 ax4.grid(which = 'both')
